@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prédiction des Réadmissions Hospitalières — Risque cardiaque explicable</title>
+<meta name="description" content="Projet de data science santé : prédire le risque de décès d'un patient en insuffisance cardiaque. Random Forest ROC-AUC 0,8954, SHAP, données cliniques sensibles. Par Nimath Barbara Saroukou.">
+<style>
+  :root{
+    --bg:#0d1117; --bg2:#010409; --card:#161b22; --card2:#1c2330; --line:#30363d;
+    --ink:#e6edf3; --soft:#8b949e; --green:#3fb950; --blue:#58a6ff; --gold:#d29922; --red:#f8817a;
+    --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;line-height:1.6}
+  a{color:var(--blue);text-decoration:none} a:hover{text-decoration:underline}
+  code{font-family:var(--mono);font-size:.92em;background:var(--card2);padding:1px 6px;border-radius:6px}
+  header.site{background:var(--bg2);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+  .nav{max-width:1080px;margin:0 auto;padding:12px 22px;display:flex;align-items:center;gap:12px}
+  .mark{width:36px;height:36px;border-radius:8px;background:var(--card);border:1px solid var(--line);
+        display:flex;align-items:center;justify-content:center;font-family:var(--mono);color:var(--green);font-weight:700}
+  .nav .path{font-family:var(--mono);font-size:.95rem;color:var(--ink)}
+  .nav .path span{color:var(--soft)}
+  .nav .sp{flex:1}
+  .nav a.btn{border:1px solid var(--line);color:var(--ink);padding:6px 14px;border-radius:8px;font-size:.88rem;background:var(--card)}
+  .nav a.btn:hover{border-color:var(--soft);text-decoration:none}
+  .hero{max-width:1080px;margin:0 auto;padding:46px 22px 6px;display:grid;grid-template-columns:1.05fr 1fr;gap:34px;align-items:center}
+  .hero .kicker{font-family:var(--mono);color:var(--green);font-size:.85rem}
+  .hero h1{font-size:2.35rem;line-height:1.15;margin:10px 0 12px;font-weight:800;letter-spacing:-.5px}
+  .hero h1 em{font-style:normal;color:var(--blue)}
+  .hero p{color:var(--soft);font-size:1.03rem;margin:0 0 18px}
+  .badges{display:flex;flex-wrap:wrap;gap:8px}
+  .badge{font-family:var(--mono);font-size:.78rem;border:1px solid var(--line);background:var(--card);
+         border-radius:999px;padding:4px 12px;color:var(--soft)}
+  .badge b{color:var(--ink)}
+  .term{background:var(--bg2);border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+  .term .bar{display:flex;gap:8px;align-items:center;background:var(--card);padding:10px 14px;border-bottom:1px solid var(--line)}
+  .dot{width:12px;height:12px;border-radius:50%}
+  .term .title{margin-left:8px;font-family:var(--mono);font-size:.8rem;color:var(--soft)}
+  .term pre{margin:0;padding:16px 18px;font-family:var(--mono);font-size:.84rem;line-height:1.7;color:#c9d1d9;overflow-x:auto}
+  .term .p{color:var(--green)} .term .n{color:var(--gold)} .term .c{color:var(--soft)}
+  main{max-width:1080px;margin:0 auto;padding:26px 22px 8px}
+  section.blk{margin-bottom:30px}
+  h2.sec{font-family:var(--mono);font-size:1.02rem;color:var(--soft);font-weight:600;margin:0 0 14px}
+  h2.sec::before{content:"# ";color:var(--green)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:24px 26px}
+  .card p{color:var(--soft)} .card p b,.card p strong{color:var(--ink)}
+  button.go{background:var(--green);color:#06280f;border:none;padding:11px 26px;border-radius:8px;
+            font:inherit;font-weight:700;cursor:pointer}
+  button.go:hover{filter:brightness(1.1)}
+  .metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+  .metric{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px 16px;text-align:center}
+  .metric .v{font-family:var(--mono);font-size:1.45rem;font-weight:700}
+  .metric .l{color:var(--soft);font-size:.74rem;text-transform:uppercase;letter-spacing:1px}
+  .cm{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:430px}
+  .cm .cell{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--bg)}
+  .cm .cell .v{font-family:var(--mono);font-size:1.3rem;font-weight:700}
+  .cm .cell .l{color:var(--soft);font-size:.78rem}
+  .cm .good{border-color:rgba(63,185,80,.5)} .cm .bad{border-color:rgba(248,81,73,.55)}
+  input[type=range]{width:260px;accent-color:var(--green)}
+  table{width:100%;border-collapse:collapse;font-size:.93rem}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--soft);font-family:var(--mono);font-size:.78rem;text-transform:uppercase;letter-spacing:.5px}
+  td.num{font-family:var(--mono);text-align:right} th.num{text-align:right}
+  .feats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .feat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+  .feat .ic{font-size:1.25rem}
+  .feat h3{margin:8px 0 6px;font-size:1.02rem}
+  .feat p{margin:0;color:var(--soft);font-size:.93rem}
+  .bar2{height:8px;background:var(--card2);border-radius:99px;margin-top:4px;overflow:hidden}
+  .bar2 i{display:block;height:100%;background:var(--blue);border-radius:99px}
+  footer{max-width:1080px;margin:0 auto;padding:10px 22px 42px;color:var(--soft);font-size:.9rem;
+         display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between}
+  .scrollx{overflow-x:auto}
+  @media (max-width:860px){ .hero{grid-template-columns:1fr} .feats{grid-template-columns:1fr}
+    .metrics{grid-template-columns:1fr 1fr} .hero h1{font-size:1.95rem} .nav .path span{display:none} }
+</style>
+</head>
+<body>
+<header class="site">
+  <div class="nav">
+    <div class="mark">&gt;_</div>
+    <div class="path">Barbaranimath <span>/</span> readmissions-hopital</div>
+    <div class="sp"></div>
+    <a class="btn" href="https://github.com/Barbaranimath/readmissions-hopital">★ GitHub</a>
+    <a class="btn" href="https://portfolio-ashy-nine-41.vercel.app/projects/readmissions-hospitalieres">Portfolio</a>
+  </div>
+</header>
+
+<section class="hero">
+  <div>
+    <div class="kicker">$ whoami — data science · santé</div>
+    <h1>Prédiction des Réadmissions<br>Hospitalières <em>Random Forest</em></h1>
+    <p>Prédire le <strong style="color:var(--ink)">risque de décès d'un patient en insuffisance cardiaque</strong>
+       à partir de son dossier clinique : <strong style="color:var(--ink)">299 patients réels, 12 variables</strong>
+       (fraction d'éjection, créatinine sérique, âge, pression…). En santé, un modèle n'a de valeur que s'il est
+       <strong style="color:var(--ink)">interprétable</strong> : l'analyse SHAP confirme ici les indicateurs que la
+       médecine connaît déjà — c'est ce qui rend le modèle crédible pour un clinicien.</p>
+    <div class="badges">
+      <span class="badge">modèle <b>Random Forest</b></span>
+      <span class="badge">ROC-AUC <b>0,8954</b></span>
+      <span class="badge">patients <b>299</b></span>
+      <span class="badge">explicabilité <b>SHAP</b></span>
+      <span class="badge">statut <b style="color:var(--green)">● en ligne</b></span>
+    </div>
+  </div>
+  <div class="term">
+    <div class="bar"><span class="dot" style="background:#f85149"></span><span class="dot" style="background:#d29922"></span><span class="dot" style="background:#3fb950"></span><span class="title">bash — readmissions-hopital : résultats (jeu de test)</span></div>
+    <pre><span class="c"># dataset : Heart Failure Clinical Records</span>
+patients               : <span class="n">299</span> (12 variables)
+mortalite_observee     : <span class="n">32,11 %</span>
+modeles_compares       : Random Forest,
+                         XGBoost, Logistique
+random_forest_roc_auc  : <span class="n">0.8954</span>
+logistique_roc_auc     : <span class="n">0.8652</span>
+xgboost_roc_auc        : <span class="n">0.8549</span>
+top_facteurs (SHAP)    : temps de suivi,
+                         creatinine serique,
+                         fraction d'ejection</pre>
+  </div>
+</section>
+
+<main>
+  <section class="blk">
+    <h2 class="sec">mini-démo-en-direct</h2>
+    <div class="card">
+      <p style="margin-top:0">Le vrai modèle a été entraîné hors ligne sur les dossiers cliniques (résultats ci-dessous).
+         Cette mini-démo entraîne <b>une régression logistique dans votre navigateur</b> sur des patients
+         <b>synthétiques</b> générés à la volée, avec les mêmes facteurs de risque que le projet réel.
+         Déplacez le seuil pour choisir entre vigilance (plus d'alertes) et précision.</p>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:14px 0">
+        <button class="go" id="trainBtn">▶ Entraîner le mini-modèle</button>
+        <label style="color:var(--soft)">Seuil d'alerte : <b id="thrVal" style="color:var(--ink)">0,50</b>
+          <input type="range" id="thr" min="0.05" max="0.95" step="0.01" value="0.5"></label>
+      </div>
+      <div id="demoOut"><p style="color:var(--soft)">Cliquez sur « Entraîner » — l'entraînement prend une fraction de seconde.</p></div>
+    </div>
+  </section>
+
+  <section class="blk">
+    <h2 class="sec">résultats-du-vrai-projet</h2>
+    <div class="card">
+      <div class="metrics">
+        <div class="metric"><div class="v" style="color:var(--gold)">0,8954</div><div class="l">ROC-AUC (Random Forest)</div></div>
+        <div class="metric"><div class="v">299</div><div class="l">Patients étudiés</div></div>
+        <div class="metric"><div class="v">32,11 %</div><div class="l">Mortalité observée</div></div>
+        <div class="metric"><div class="v">12</div><div class="l">Variables cliniques</div></div>
+      </div>
+      <p>Le Random Forest (0,8954) devance la régression logistique (0,8652) et XGBoost (0,8549) — sur un petit jeu de
+         données cliniques, le modèle le plus simple à réguler n'est pas toujours celui qu'on attend, et la validation
+         croisée départage. SHAP confirme les conclusions médicales connues : <b>temps de suivi</b>,
+         <b>créatinine sérique</b> et <b>fraction d'éjection</b> sont les indicateurs déterminants.</p>
+    </div>
+  </section>
+
+  <section class="blk">
+    <h2 class="sec">méthode</h2>
+    <div class="feats">
+      <div class="feat"><div class="ic">🫀</div><h3>Données cliniques réelles</h3>
+        <p>Heart Failure Clinical Records (BMC Medical Informatics) : 299 patients, 12 variables, suivi réel — pas un jouet nettoyé.</p></div>
+      <div class="feat"><div class="ic">⚖️</div><h3>SMOTE avec prudence</h3>
+        <p>Classes relativement équilibrées (32 % d'événements) : le rééquilibrage est testé, pas appliqué par réflexe.</p></div>
+      <div class="feat"><div class="ic">🏁</div><h3>Trois modèles, validation croisée</h3>
+        <p>Random Forest, XGBoost et régression logistique comparés en cross-validation — indispensable avec 299 patients.</p></div>
+      <div class="feat"><div class="ic">🔍</div><h3>SHAP face à la médecine</h3>
+        <p>Les facteurs ressortis par le modèle recoupent la littérature clinique : c'est un test de crédibilité, pas un détail.</p></div>
+      <div class="feat"><div class="ic">🧑‍⚕️</div><h3>Interprétable ou rien</h3>
+        <p>En milieu hospitalier, une prédiction inexplicable ne sera jamais utilisée par un clinicien. L'explication fait partie du livrable.</p></div>
+      <div class="feat"><div class="ic">🔒</div><h3>Données sensibles</h3>
+        <p>Dossiers médicaux : minimisation, aucun identifiant direct, et la démo publique ne montre que des patients synthétiques.</p></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div>© 2026 Nimath Barbara Saroukou — conçu, codé et déployé par elle-même.</div>
+  <div><a href="https://github.com/Barbaranimath/readmissions-hopital">Code source</a> · <a href="https://portfolio-ashy-nine-41.vercel.app">Portfolio</a></div>
+</footer>
+
+<script>
+"use strict";
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function randn(rnd){let u=0,v=0;while(!u)u=rnd();while(!v)v=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+/* Patients synthétiques : le risque augmente avec la créatinine et l'âge, diminue avec la fraction d'éjection et le temps de suivi */
+const FEATS=["Temps de suivi (jours)","Créatinine sérique","Fraction d'éjection (%)","Âge","Sodium sérique","Plaquettes"];
+function genData(n, seed){
+  const rnd=mulberry32(seed);const X=[],y=[];
+  for(let i=0;i<n;i++){
+    const suivi=Math.max(4,Math.round(130+75*randn(rnd)));
+    const creat=Math.max(0.4,Math.round((1.2+0.65*randn(rnd))*10)/10);
+    const fe=Math.min(80,Math.max(10,Math.round(38+13*randn(rnd))));
+    const age=Math.min(95,Math.max(40,Math.round(60+11*randn(rnd))));
+    const sodium=Math.round(137+4.5*randn(rnd));
+    const plaq=Math.round(260+80*randn(rnd));
+    const logit=-0.9 -0.011*suivi +1.15*creat -0.055*fe +0.035*age -0.05*(sodium-137) + 0.6*randn(rnd);
+    const p=1/(1+Math.exp(-logit));
+    X.push([suivi,creat,fe,age,sodium,plaq]);y.push(rnd()<p?1:0);
+  }
+  return{X,y};
+}
+function trainLR(X,y,epochs,lr){
+  const d=X[0].length;const w=new Array(d).fill(0);let b=0;
+  const mu=[],sd=[];
+  for(let j=0;j<d;j++){const m=X.reduce((a,r)=>a+r[j],0)/X.length;mu.push(m);
+    sd.push(Math.sqrt(X.reduce((a,r)=>a+(r[j]-m)*(r[j]-m),0)/X.length)||1);}
+  const Z=X.map(r=>r.map((v,j)=>(v-mu[j])/sd[j]));
+  for(let e=0;e<epochs;e++){
+    const gw=new Array(d).fill(0);let gb=0;
+    for(let i=0;i<Z.length;i++){let s=b;for(let j=0;j<d;j++)s+=w[j]*Z[i][j];
+      const p=1/(1+Math.exp(-s));const err=p-y[i];
+      for(let j=0;j<d;j++)gw[j]+=err*Z[i][j];gb+=err;}
+    for(let j=0;j<d;j++)w[j]-=lr*gw[j]/Z.length;b-=lr*gb/Z.length;
+  }
+  return{score(r){let s=b;for(let j=0;j<d;j++)s+=w[j]*(r[j]-mu[j])/sd[j];return 1/(1+Math.exp(-s));},
+         importance:FEATS.map((f,j)=>({f,v:Math.round(Math.abs(w[j])*100)/100})).sort((a,b2)=>b2.v-a.v)};
+}
+function auc(scores,y){
+  const pairs=scores.map((s,i)=>[s,y[i]]).sort((a,b)=>a[0]-b[0]);
+  let rankSum=0,nPos=0,nNeg=0;let i=0;const ranks=new Array(pairs.length);
+  while(i<pairs.length){let j=i;while(j+1<pairs.length&&pairs[j+1][0]===pairs[i][0])j++;
+    const avg=(i+j)/2+1;for(let k=i;k<=j;k++)ranks[k]=avg;i=j+1;}
+  pairs.forEach((p,k)=>{if(p[1]===1){rankSum+=ranks[k];nPos++;}else nNeg++;});
+  return Math.round(((rankSum-nPos*(nPos+1)/2)/(nPos*nNeg))*10000)/10000;
+}
+function confusion(scores,y,thr){
+  let tp=0,fp=0,fn=0,tn=0;
+  scores.forEach((s,i)=>{const p=s>=thr?1:0;
+    if(p&&y[i])tp++;else if(p&&!y[i])fp++;else if(!p&&y[i])fn++;else tn++;});
+  return{tp,fp,fn,tn,
+    recall:tp+fn?Math.round(tp/(tp+fn)*1000)/10:0,
+    precision:tp+fp?Math.round(tp/(tp+fp)*1000)/10:0};
+}
+function runDemo(){
+  const train=genData(1200,5), test=genData(800,55);
+  const model=trainLR(train.X,train.y,150,0.5);
+  const scores=test.X.map(r=>model.score(r));
+  return{scores,y:test.y,model,auc:auc(scores,test.y),
+         nEvt:test.y.reduce((a,b)=>a+b,0),n:test.y.length};
+}
+if(typeof document!=="undefined"){
+  const $=id=>document.getElementById(id);
+  let demo=null;
+  function show(){
+    if(!demo)return;
+    const thr=parseFloat($("thr").value);$("thrVal").textContent=thr.toFixed(2).replace(".",",");
+    const c=confusion(demo.scores,demo.y,thr);
+    const imp=demo.model.importance.map(o=>'<div style="min-width:200px;flex:1"><div style="display:flex;justify-content:space-between;font-size:.9rem"><span>'+o.f+'</span><b style="font-family:var(--mono)">'+String(o.v).replace(".",",")+'</b></div><div class="bar2"><i style="width:'+Math.min(100,o.v*45)+'%"></i></div></div>').join("");
+    $("demoOut").innerHTML=
+      '<div class="metrics" style="grid-template-columns:repeat(3,1fr)">'
+      +'<div class="metric"><div class="v" style="color:var(--gold)">'+String(demo.auc).replace(".",",")+'</div><div class="l">ROC-AUC (mini-démo)</div></div>'
+      +'<div class="metric"><div class="v">'+String(c.recall).replace(".",",")+' %</div><div class="l">Événements détectés</div></div>'
+      +'<div class="metric"><div class="v">'+String(c.precision).replace(".",",")+' %</div><div class="l">Précision des alertes</div></div></div>'
+      +'<p style="color:var(--soft)">Jeu de test synthétique : '+demo.n+' patients, '+demo.nEvt+' événements. Matrice de confusion au seuil de '+thr.toFixed(2).replace(".",",")+' :</p>'
+      +'<div class="cm">'
+      +'<div class="cell good"><div class="v">'+c.tp+'</div><div class="l">Patients à risque détectés (VP)</div></div>'
+      +'<div class="cell bad"><div class="v">'+c.fp+'</div><div class="l">Fausses alertes (FP)</div></div>'
+      +'<div class="cell bad"><div class="v">'+c.fn+'</div><div class="l">Patients à risque manqués (FN)</div></div>'
+      +'<div class="cell good"><div class="v">'+c.tn+'</div><div class="l">Patients stables (VN)</div></div></div>'
+      +'<p style="color:var(--soft);margin-bottom:6px">Variables les plus influentes du mini-modèle (coefficients) :</p>'
+      +'<div style="display:flex;gap:16px;flex-wrap:wrap">'+imp+'</div>';
+  }
+  $("trainBtn").addEventListener("click",()=>{demo=runDemo();show();});
+  $("thr").addEventListener("input",show);
+}
+if(typeof module!=="undefined")module.exports={genData,trainLR,auc,confusion,runDemo};
+</script>
+</body>
+</html>
